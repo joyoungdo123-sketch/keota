@@ -5,6 +5,11 @@ services:
     runtime: static
     buildCommand: echo ok
     staticPublishPath: ./public
+    # 주소 뒤에 글자가 붙어 와도(메신저가 붙인 꼬리 등) 첫 화면을 연다. 실제 파일은 그대로 나감
+    routes:
+      - type: rewrite
+        source: /*
+        destination: /index.html
     headers:
       - path: /art/*
         name: Cache-Control
