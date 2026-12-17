@@ -120,13 +120,19 @@ const muteBtn = $('#mute'); muteBtn.classList.toggle('off', sfx.muted);
 muteBtn.onclick = () => muteBtn.classList.toggle('off', sfx.toggle());
 
 // ── 채팅·표정
-$('#chat').onsubmit = e => { e.preventDefault(); const v = $('#chat-in').value.trim(); if (!v) return; net.send({ t: 'chat', text: v }); $('#chat-in').value = ''; };
+const sent = [];
+$('#chat').onsubmit = e => {
+  e.preventDefault(); const v = $('#chat-in').value.trim(); if (!v) return;
+  const now = Date.now(); while (sent.length && now - sent[0] > 5000) sent.shift();
+  if (sent.length >= 3) return hint('조금 천천히 보내 주세요', 2000);   // 서버도 5초에 3개까지만 받는다
+  sent.push(now); net.send({ t: 'chat', text: v }); $('#chat-in').value = '';
+};
 $('#b-emote').onclick = () => { $('#emotes').hidden = !$('#emotes').hidden; };
 $('#emotes').onclick = e => { const b = e.target.closest('[data-e]'); if (!b) return; net.send({ t: 'emote', e: b.dataset.e }); log('', `나: ${EMOTE[b.dataset.e]}`, true); $('#emotes').hidden = true; };
 
 // ── TV 보고 적립
 const tv = createTv({ host: $('#tv-host'), list: $('#tv-list'),
-  onEarn: n => { addMoney(n); sfx.play('coin', 0.5); },
+  onEarn: n => { addMoney(n); sfx.play('coin', 0.5); $('#tv-total').textContent = `내 카페 머니 ${won(save.money)}`; },
   onTick: (playing, pending) => { $('#tv-earn').textContent = playing ? `적립 중 +${won(pending)}` : '재생하면 적립돼요'; $('#tv-earn').classList.toggle('live', playing); },
 });
 export function openTv() { sheet('#s-tv'); sfx.duck(true); tv.open(); $('#tv-total').textContent = `내 카페 머니 ${won(save.money)}`; }

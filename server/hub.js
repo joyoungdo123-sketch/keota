@@ -74,23 +74,26 @@ export function attachHub(server, { path = '/ws' } = {}) {
   };
 
   wss.on('connection', (ws, req) => {
-    const ip = (req.headers['x-forwarded-for'] || req.socket.remoteAddress || '').split(',')[0].trim();
+    const ip = (req.headers['x-forwarded-for'] || req.socket.remoteAddress || '').split(',').pop().trim();
     if ((ips.get(ip) || 0) >= PER_IP) { ws.close(1008, 'too many'); return; }
     ips.set(ip, (ips.get(ip) || 0) + 1);
-    const c = { ws, id: nextId++, name: '손님', drink: null, lvl: 0, room: null, chats: [], win: 0, n: 0, alive: true };
+    const c = { ws, id: nextId++, name: '손님', drink: null, lvl: 0, room: null, chats: [], win: 0, n: 0, alive: true, joinAt: 0, giftAt: 0 };
     ws.c = c;
+    ws.on('error', () => ws.terminate());   // 너무 큰 메시지 등: 이 연결만 끊고 서버는 산다
     ws.on('pong', () => { c.alive = true; });
 
     ws.on('message', raw => {
       let m; try { m = JSON.parse(raw); } catch { return; }
       if (!m || typeof m.t !== 'string') return;
       if (m.t === 'join') {
+        if (Date.now() - c.joinAt < 2000) return;   // 입장은 2초에 한 번
+        c.joinAt = Date.now();
         c.name = cleanName(m.name) || '손님';
         return enter(c, SPACES.includes(m.space) ? m.space : 'rain');
       }
       if (!c.room || !allow(c, m.t)) return;
       switch (m.t) {
-        case 'space': if (SPACES.includes(m.space)) enter(c, m.space); break;
+        case 'space': if (SPACES.includes(m.space) && Date.now() - c.joinAt >= 2000) { c.joinAt = Date.now(); enter(c, m.space); } break;
         case 'chat': { const text = cleanChat(m.text); if (text) cast(c.room, { t: 'chat', id: c.id, text }); break; }
         case 'drink': {
           c.drink = DRINKS.includes(m.drink) ? m.drink : null;
@@ -100,7 +103,8 @@ export function attachHub(server, { path = '/ws' } = {}) {
         case 'sip': cast(c.room, { t: 'sip', id: c.id }, c); break;
         case 'emote': if (['cheers', 'wave', 'sigh', 'laugh'].includes(m.e)) cast(c.room, { t: 'emote', id: c.id, e: m.e }, c); break;
         case 'gift': {
-          if (!DRINKS.includes(m.drink)) break;
+          if (!DRINKS.includes(m.drink) || Date.now() - c.giftAt < 5000) break;   // 쏘기는 5초에 한 번
+          c.giftAt = Date.now();
           const to = [...rooms.get(c.room)].find(x => x.id === m.to && x !== c);
           if (to) cast(c.room, { t: 'gift', from: c.id, fromName: c.name, to: to.id, toName: to.name, drink: m.drink });
           break;

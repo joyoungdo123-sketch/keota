@@ -30,3 +30,22 @@ test('입장·채팅·음료·쏘기·나가기', async () => {
   b.ws.close(); assert.equal((await a.next('bye')).id, wb.id);
   a.ws.close(); hub.close(); server.close();
 });
+
+test('큰 메시지·입장 폭탄·쏘기 폭탄에 버틴다', async () => {
+  const server = http.createServer(); const hub = attachHub(server);
+  await new Promise(ok => server.listen(0, ok)); const port = server.address().port;
+  const bad = client(port), a = client(port), b = client(port); await Promise.all([bad.open, a.open, b.open]);
+  bad.send({ t: 'chat', text: 'x'.repeat(5000) });                       // 2KB 넘는 메시지
+  await new Promise(ok => bad.ws.on('close', ok));
+  a.send({ t: 'join', name: '가', space: 'sea' }); await a.next('welcome');
+  b.send({ t: 'join', name: '나', space: 'sea' }); const wb = await b.next('welcome');
+  await a.next('hi');
+  for (let i = 0; i < 50; i++) b.send({ t: 'join', name: '나', space: 'sea' });   // 입장 폭탄
+  for (let i = 0; i < 10; i++) b.send({ t: 'gift', to: wb.peers[0].id, drink: 'ame' }); // 쏘기 폭탄
+  await new Promise(ok => setTimeout(ok, 400));
+  const got = []; a.ws.on('message', r => got.push(JSON.parse(r).t));
+  await new Promise(ok => setTimeout(ok, 300));
+  b.send({ t: 'chat', text: '살아 있음' }); assert.equal((await a.next('chat')).text, '살아 있음');   // 서버 살아 있음
+  assert.equal(hub.counts().sea, 2);
+  a.ws.close(); b.ws.close(); hub.close(); server.close();
+});

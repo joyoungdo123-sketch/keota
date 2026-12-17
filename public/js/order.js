@@ -13,6 +13,7 @@ export function initOrder({ cafe, net, sfx, save, addMoney, st, openTv }) {
     for (const m of MENU) {
       const b = document.createElement('button'); b.className = 'item';
       b.innerHTML = `<img alt="" src="art/d/${m.id}_full.webp"><b>${m.name}</b><small>${m.desc}</small><em>${won(PRICE)}</em>`;
+      if (onPick === buy && save.money < PRICE) b.classList.add('dim');
       b.onclick = () => onPick(m.id); box.appendChild(b);
     }
   }
@@ -29,7 +30,10 @@ export function initOrder({ cafe, net, sfx, save, addMoney, st, openTv }) {
     openMenu();
   };
 
+  let sureAt = 0;
   function buy(id) {
+    // 잔이 남아 있으면 한 번 더 눌러야 새로 시킨다(남은 잔은 치워짐)
+    if (cafe.me.drink && cafe.me.lvl > 0.05 && Date.now() - sureAt > 4000) { sureAt = Date.now(); return toast('아직 잔이 남았어요 · 한 번 더 누르면 새 잔으로 바꿔요', 3500); }
     if (save.money < PRICE) { $('#menu-poor').hidden = false; return toast('카페 머니가 모자라요 · TV 보고 적립해요'); }
     addMoney(-PRICE); sfx.play('pay', 0.7);
     sheet('#s-menu', false);
@@ -73,7 +77,7 @@ export function initOrder({ cafe, net, sfx, save, addMoney, st, openTv }) {
   function finished(drink, cups) {
     phase = 'idle';
     setBtn('한 잔 더', true);
-    toast(`오늘 ${cups}번째 잔 끝! 한 잔 더 할까요?`, 3500);
+    toast(`${cups}번째 잔 끝! 한 잔 더 할까요?`, 3500);
   }
 
   function idle() {
@@ -83,6 +87,7 @@ export function initOrder({ cafe, net, sfx, save, addMoney, st, openTv }) {
   }
 
   // ── 커피 쏘기: 손님 이름표를 누르면
+  let giftAt = 0;
   function giftTo(id) {
     const p = st.peers.get(id); if (!p) return;
     $('#gift-title').textContent = `${p.name}님에게 커피 쏘기`;
@@ -90,6 +95,8 @@ export function initOrder({ cafe, net, sfx, save, addMoney, st, openTv }) {
     cards($('#gift-list'), drink => {
       if (save.money < PRICE) { sheet('#s-gift', false); toast('카페 머니가 모자라요 · TV 보고 적립해요'); return openTv(); }
       if (!st.peers.has(id)) { sheet('#s-gift', false); return toast('그 손님은 방금 나갔어요'); }
+      if (Date.now() - giftAt < 5000) return toast('5초 뒤에 다시 쏠 수 있어요');   // 서버와 같은 간격
+      giftAt = Date.now();
       addMoney(-PRICE); sfx.play('pay', 0.7);
       net.send({ t: 'gift', to: id, drink });
       sheet('#s-gift', false);
