@@ -1,0 +1,28 @@
+services:
+  # 화면(그림·소리·코드): 정적 사이트 — 잠들지 않고 바로 뜬다
+  - type: web
+    name: keota
+    runtime: static
+    buildCommand: echo ok
+    staticPublishPath: ./public
+    headers:
+      - path: /art/*
+        name: Cache-Control
+        value: public, max-age=604800
+      - path: /sfx/*
+        name: Cache-Control
+        value: public, max-age=604800
+  # 손님 연결(웹소켓): 무료 Node, 아무도 없으면 잠든다
+  - type: web
+    name: keotaws
+    runtime: node
+    plan: free
+    region: singapore
+    buildCommand: npm install --omit=dev
+    startCommand: npm start
+    healthCheckPath: /healthz
+    envVars:
+      - key: NODE_VERSION
+        value: "22"
+      - key: NODE_ENV
+        value: production
