@@ -90,4 +90,4 @@ export const VIDEOS = [
 export const won = n => n.toLocaleString('ko-KR') + '원';
 
 // 화면은 정적 사이트(keota), 손님 연결은 Node 서버(keotaws). 로컬에서는 같은 곳
-export const API = location.hostname === 'keota.onrender.com' ? 'https://keotaws.onrender.com' : '';
+export const API = /\.onrender\.com$/.test(location.hostname) && !location.hostname.startsWith('keotaws') ? 'https://keotaws.onrender.com' : '';

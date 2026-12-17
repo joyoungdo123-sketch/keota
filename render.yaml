@@ -1,7 +1,7 @@
 services:
   # 화면(그림·소리·코드): 정적 사이트 — 잠들지 않고 바로 뜬다
   - type: web
-    name: keota
+    name: keotacafe
     runtime: static
     buildCommand: echo ok
     staticPublishPath: ./public
